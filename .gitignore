@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.ipynb_checkpoints/
+chroma.sqlite3
+.gradio/
+.pytest_cache/
+*.log
