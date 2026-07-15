@@ -20,6 +20,11 @@ import spaces
 # ── Globals ────────────────────────────────────────────────────────────────────
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 
+@spaces.GPU
+def dummy_gpu_function():
+    pass
+
+
 embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
 llm = ChatGroq(
     model_name="llama-3.1-8b-instant",
@@ -51,7 +56,6 @@ def compute_specificity(answer: str) -> float:
     return min(round(len(answer.split()) / 80 * 100, 1), 100.0)
 
 # ── PDF Upload ─────────────────────────────────────────────────────────────────
-@spaces.GPU
 def process_upload(pdf_file):
     global vector_db
     if pdf_file is None:
@@ -73,7 +77,6 @@ def process_upload(pdf_file):
         return f"Error: {e}"
 
 # ── Main RAG Query ─────────────────────────────────────────────────────────────
-@spaces.GPU
 def query_rag_system(user_question, top_k, temp):
     if not user_question.strip():
         return ("Please enter a question.", "", "", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A")
@@ -236,6 +239,7 @@ with gr.Blocks(theme=gr.themes.Monochrome(), title="Trustworthy RAG Dashboard") 
             upload_status = gr.Textbox(label="Index Status", interactive=False)
         upload_btn = gr.Button("Process & Index PDF", variant="secondary")
         upload_btn.click(fn=process_upload, inputs=[pdf_upload], outputs=[upload_status])
+        pdf_upload.upload(fn=process_upload, inputs=[pdf_upload], outputs=[upload_status])
 
     with gr.Accordion("Step 2 — Ask a Question", open=True):
         with gr.Row():
