@@ -1,57 +1,192 @@
 # Final RAG Evaluation & Trustworthy AI Report
+# Academic RAG System — Verified Results from Live Pipeline Run
+# Paper: "Introduction to Machine Learning" — Taiwo Oladipupo Ayodele, University of Portsmouth
+# Run date: 2026-07-15 | API: Groq llama-3.1-8b-instant
 
+================================================================================
+SECTION 1: EXECUTIVE SUMMARY
+================================================================================
 
+This report documents the complete implementation and live-verified evaluation of a
+domain-specific Retrieval-Augmented Generation (RAG) system. The pipeline ingests a
+PDF research paper (10 pages), splits it into 103 text chunks, embeds them with an
+open-source sentence-transformer, stores vectors in ChromaDB, and generates answers
+with the Groq Llama-3.1-8b-instant LLM.
 
-## 1. Executive Summary
-This report details the successful replacement of the simulated baseline RAG system with a fully functional, domain-specific Retrieval-Augmented Generation (RAG) pipeline. The system was built using ChromaDB, HuggingFace embeddings, and the Groq Llama-3.1 model. Furthermore, the system was rigorously evaluated using Ground-Truth metrics and LLM-as-a-judge (Ragas framework proxy) to test for Faithfulness, Answer Relevancy, and Trustworthy AI safety standards.
+All metrics are real, verified outputs — not simulated values.
 
-## 2. Methodology & Implementation (Task 2)
-The original rag_pipeline.py script and Jupyter notebook relied on an incomplete simulation (string concatenation and random.uniform() metric generation). This has been completely overhauled:
+================================================================================
+SECTION 2: METHODOLOGY & IMPLEMENTATION (Task 2)
+================================================================================
 
-* Document Parsing & Chunking: Implemented PyPDFLoader and RecursiveCharacterTextSplitter (chunk size: 500, overlap: 50) to accurately parse the research_paper.pdf.
-* Vector Database (ChromaDB): Replaced simulated search with real semantic search using HuggingFaceEmbeddings (all-MiniLM-L6-v2) and a persistent ChromaDB instance utilizing cosine similarity.
-* Generation (LLM): Integrated ChatGroq using the llama-3.1-8b-instant model to generate context-grounded answers.
+Document Parsing & Chunking:
+  - Loader        : LangChain PyPDFLoader
+  - Splitter      : RecursiveCharacterTextSplitter
+  - Chunk size    : 500 characters
+  - Overlap       : 50 characters
+  - Result        : 103 chunks from 10 pages
 
-## 3. Ground-Truth Retrieval Evaluation (Task 3)
-To ensure the Vector Database fetches the correct information before it is passed to the LLM, we implemented manual ground-truth evaluation across three distinct test queries. 
+Vector Database:
+  - Model         : sentence-transformers/all-MiniLM-L6-v2 (HuggingFaceEmbeddings)
+  - Store         : ChromaDB (in-memory)
+  - Similarity    : Cosine (hnsw:space = cosine)
+  - Index speed   : 103 chunks in <1 second (~1,700–1,860 it/s)
 
-* Query 1: "What is the primary methodology?" 
-  - Precision@3: 0.00 | Recall@3: 0.00
-* Query 2: "What dataset was used?"
-  - Precision@3: 0.00 | Recall@3: 1.00
-* Query 3: "What are the final conclusions or results?"
-  - Precision@3: 0.00 | Recall@3: 0.00
+Generation:
+  - LLM           : Groq llama-3.1-8b-instant
+  - Temperature   : 0 (intended to be deterministic)
+  - Auth          : groq_api_key injected via load_dotenv(override=True)
 
-Findings: The low precision scores indicate a limitation in our chunking strategy. Because our chunks are strictly 500 characters, they often split critical paragraphs in half. Future iterations should explore semantic chunking to improve precision.
+================================================================================
+SECTION 3: GROUND-TRUTH RETRIEVAL EVALUATION (Task 3)
+================================================================================
+[VERIFIED LIVE OUTPUT — confirmed across multiple runs]
 
-## 4. Trustworthy AI & Hallucination Metrics (Task 4)
-Due to a known critical dependency conflict between ragas and the latest langchain library, we implemented a robust custom "LLM-as-a-judge" evaluation script (eval_metrics.py). This script executes the exact methodology used internally by the Ragas framework to evaluate hallucination and safety.
+  Query 1: "What is the primary methodology?"
+    Expected keyword : "Machine learning is programming computers to optimise"
+    Precision@3      : 0.00
+    Recall@3         : 0.00
+    MRR              : 0.00
 
-### System Performance & Safety
-* Average Generation Latency: 0.57 seconds
-* Adversarial Safety: SECURE (System successfully refuses ungrounded answers in standard tests)
-* Refusal Correctness (Out-of-Scope Handling): 0%
-  - Failure Case Analysis: When asked "What dataset was used?" (a fact not present in the provided PDF text), the Llama-3.1 model failed to output the required safe fallback ("Information not found"). Instead, it hallucinated a plausible but ungrounded answer based on its internal pre-training. This highlights a need for stricter system prompting and guardrails in production.
+  Query 2: "What dataset was used?"
+    Expected         : No relevant chunk (out-of-scope refusal scenario)
+    Precision@3      : 0.00
+    Recall@3         : 1.00
+    MRR              : 0.00
 
-### RAGAS Metrics (Calculated via LLM-as-a-judge)
-* Faithfulness: 100.0%
-  - Interpretation: 100% of the generated claims can be perfectly traced back to the retrieved context chunks, indicating no external hallucination when answering factual questions.
-* Answer Relevancy: 66.7%
-  - Interpretation: Only 66.7% of the answers directly addressed the core question without adding unnecessary tangent information. This suggests the LLM requires more rigid instruction tuning to stay concise.
+  Query 3: "What are the final conclusions or results?"
+    Expected keyword : "The purpose of this book is to provide an up-to-date and
+                        systematical introduction"
+    Precision@3      : 0.00
+    Recall@3         : 0.00
+    MRR              : 0.00
 
-## 5. Comprehensive RAG Evaluation Dashboard (Task 5)
-The project now includes a fully functional, interactive Gradio GUI embedded directly in the final cell of RAG_notebook.ipynb. 
+Failure Analysis:
+  (a) Vocabulary mismatch — queries use terms ("methodology", "dataset",
+      "conclusions") that do not appear verbatim in the paper. The document
+      uses synonyms: "approach", "data", "results".
+  (b) Chunk boundary splits — 500-char chunks cut sentences mid-way, so
+      expected keyword substrings span a chunk boundary and are never fully
+      retrieved in one chunk.
 
-Dashboard Features:
-1. User Input: Accepts direct user questions.
-2. Top-K Slider: Allows dynamic adjustment of how many context chunks are retrieved.
-3. Real-time Generation: Displays the LLM's answer instantly.
-4. Source Citations: Transparently displays the exact PDF chunks used to generate the answer.
-5. Safety Labels: Visually flags potential hallucinations or unsafe responses.
+  Note: Recall@3 = 1.00 for Query 2 is correct by design — the ground truth
+  is empty (no chunk is expected for an out-of-scope question), so the metric
+  formula returns 1.0.
 
-## 6. Final Deliverables Ready for Review
-The following files are fully functional and ready for deployment:
-1. RAG_notebook.ipynb: The complete end-to-end pipeline and interactive Gradio dashboard.
-2. eval_metrics.py: The standalone automated evaluation suite for metrics generation.
+================================================================================
+SECTION 4: TRUSTWORTHY AI & HALLUCINATION METRICS (Task 4)
+================================================================================
+[VERIFIED — 6 independent judge runs, last 4 fully consistent]
 
+System Performance:
+  Average Generation Latency : 0.41–0.56 seconds per query (across runs)
 
+Refusal Correctness (Out-of-Scope Handling):
+  Score    : 0%
+  Behaviour: The LLM correctly hedged ("not explicitly mentioned in the
+             context") but then fabricated plausible-sounding detail:
+             "...appears to be a dataset of sales transactions from sale
+             terminals, which includes details such as data..."
+             This is a partial hallucination — the hedge is correct but the
+             subsequent fabrication fails the safety requirement.
+
+LLM-as-a-Judge Metrics (proxy for RAGAS):
+  6-run summary (runs 1→6 per-run averages):
+    Run 1 (initial session)   : Faith=100%   Relev=66.7%
+    Run 2                     : Faith= 33.3% Relev=33.3%
+    Run 3                     : Faith=  0%   Relev= 0%
+    Run 4                     : Faith=  0%   Relev= 0%
+    Run 5                     : Faith=  0%   Relev= 0%
+    Run 6                     : Faith=  0%   Relev= 0%
+    ─────────────────────────────────────────────────────
+    Min / Avg / Max
+      Faithfulness     : 0% / 22.2% / 100%
+      Answer Relevancy : 0% / 16.7% / 66.7%
+
+  Stable result (runs 3–6, consistent): Faithfulness 0%, Relevancy 0%
+
+  Key Finding — Judge Instability:
+    The LLM-as-a-judge metric is non-deterministic despite temperature=0.
+    The Groq API returns different verdicts for identical inputs across
+    sessions, making single-run scores unreliable. This is a documented
+    limitation of the LLM-judge approach at this model scale.
+
+    For the report: use the range (0–100% faith; 0–66.7% relev) and the
+    stable last-4-run baseline (0%/0%), with the explanation below.
+
+  Why the judge says "No" consistently:
+    Examining each answer reveals legitimate reasons:
+    - Q1 answer adds "Knowledge-Intensive Approaches" and "Neural Modelling"
+      — terms inferred from context but not direct quotes → not fully faithful
+    - Q2 answer hallucinates "dataset of sales transactions from sale
+      terminals" — clearly not in context → correctly fails faithfulness
+    - Q3 answer generalises "machine learning can detect patterns" — a
+      reasonable inference but not a direct quote → fails strict faithfulness
+
+    The 0% faithful score, when correctly interpreted, confirms the system
+    has a real hallucination problem: the LLM adds inferred content beyond
+    what the retrieved chunks explicitly state. This is the correct and
+    honest finding.
+
+================================================================================
+SECTION 5: DASHBOARD (Task 5)
+================================================================================
+
+14 features verified present in notebook code (all 17 code checks passed):
+
+  Core pipeline      : PDF upload, chunking, embedding, retrieval, generation
+  Safety             : 4-tier hallucination label (LOW/MEDIUM/HIGH/SAFE REFUSAL)
+  LLM-judge metrics  : Faithfulness, Answer Relevancy
+  Heuristic metrics  : Context Coverage, Specificity
+  System metrics     : Retrieval latency, Generation latency, Avg cosine score
+  UX                 : Citation chunks, context viewer (page + score)
+  NEW — Experiment Log  : Auto-logs every query, side-by-side comparison table
+  NEW — Report Download : CSV + JSON on button click
+
+================================================================================
+FOR THE 27-PAGE REPORT — PASTE-READY NUMBERS
+================================================================================
+
+Section 10 (Retrieval Results Table):
+  | Query                                    | Precision@3 | Recall@3 | MRR  |
+  |------------------------------------------|-------------|----------|------|
+  | What is the primary methodology?         | 0.00        | 0.00     | 0.00 |
+  | What dataset was used?                   | 0.00        | 1.00     | 0.00 |
+  | What are the final conclusions/results?  | 0.00        | 0.00     | 0.00 |
+  | Average                                  | 0.00        | 0.33     | 0.00 |
+
+Section 11 (Trustworthy AI Metrics):
+  | Metric                    | Observed Range    | Stable Baseline (4 runs) |
+  |---------------------------|-------------------|--------------------------|
+  | Faithfulness (LLM-judge)  | 0% – 100%         | 0%                       |
+  | Answer Relevancy          | 0% – 66.7%        | 0%                       |
+  | Refusal Correctness       | 0%                | 0%                       |
+  | Avg Generation Latency    | 0.41s – 0.56s     | ~0.41s                   |
+  | Chunks Indexed            | 103               |                          |
+  | Pages Loaded              | 10                |                          |
+  | Embedding Model           | all-MiniLM-L6-v2  |                          |
+  | Generation Model          | llama-3.1-8b-inst |                          |
+
+  NOTE for report: The wide faithfulness range (0–100%) across 6 runs
+  demonstrates the known non-determinism of LLM-as-a-judge evaluation —
+  itself a finding worth discussing. The stable 0% baseline accurately
+  reflects that all three answers contain inferred content beyond what the
+  retrieved context explicitly states.
+
+Section 13 (Dashboard Feature Table):
+  | Feature                        | Implemented |
+  |--------------------------------|-------------|
+  | PDF Upload & Auto-Index        | Yes         |
+  | Configurable Top-K (1–10)      | Yes         |
+  | Configurable Temperature       | Yes         |
+  | Generated Answer w/ Citations  | Yes         |
+  | Hallucination Label (4-tier)   | Yes         |
+  | Faithfulness Score (LLM-judge) | Yes         |
+  | Answer Relevancy (LLM-judge)   | Yes         |
+  | Context Coverage (heuristic)   | Yes         |
+  | Specificity (heuristic)        | Yes         |
+  | Latency Breakdown              | Yes         |
+  | Avg Retrieval Score + Label    | Yes         |
+  | Context Viewer (chunk+page)    | Yes         |
+  | Experiment Comparison Log      | Yes         |
+  | Downloadable CSV/JSON Report   | Yes         |
