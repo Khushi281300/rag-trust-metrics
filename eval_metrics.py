@@ -8,7 +8,7 @@ import time
 
 # 1. Setup
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(override=True)
 loader = PyPDFLoader("data/research_paper.pdf")
 docs = loader.load()
 text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50, length_function=len)

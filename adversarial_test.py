@@ -6,7 +6,7 @@ from langchain_community.vectorstores import Chroma
 from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 embeddings = HuggingFaceEmbeddings(model_name='all-MiniLM-L6-v2')
 
