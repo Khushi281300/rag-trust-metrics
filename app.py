@@ -15,6 +15,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_groq import ChatGroq
+import spaces
 
 # ── Globals ────────────────────────────────────────────────────────────────────
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
@@ -50,6 +51,7 @@ def compute_specificity(answer: str) -> float:
     return min(round(len(answer.split()) / 80 * 100, 1), 100.0)
 
 # ── PDF Upload ─────────────────────────────────────────────────────────────────
+@spaces.GPU
 def process_upload(pdf_file):
     global vector_db
     if pdf_file is None:
@@ -71,6 +73,7 @@ def process_upload(pdf_file):
         return f"Error: {e}"
 
 # ── Main RAG Query ─────────────────────────────────────────────────────────────
+@spaces.GPU
 def query_rag_system(user_question, top_k, temp):
     if not user_question.strip():
         return ("Please enter a question.", "", "", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A")
