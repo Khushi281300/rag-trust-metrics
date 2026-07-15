@@ -55,7 +55,7 @@ def process_upload(pdf_file):
     if pdf_file is None:
         return "No file uploaded."
     try:
-        loader = PyPDFLoader(pdf_file.name)
+        loader = PyPDFLoader(pdf_file)
         new_docs = loader.load()
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=500, chunk_overlap=50, length_function=len
@@ -66,7 +66,7 @@ def process_upload(pdf_file):
             embedding=embeddings,
             collection_metadata={"hnsw:space": "cosine"},
         )
-        return f"Indexed {len(new_chunks)} chunks from '{os.path.basename(pdf_file.name)}'"
+        return f"Indexed {len(new_chunks)} chunks from '{os.path.basename(pdf_file)}'"
     except Exception as e:
         return f"Error: {e}"
 
@@ -229,7 +229,7 @@ with gr.Blocks(theme=gr.themes.Monochrome(), title="Trustworthy RAG Dashboard") 
 
     with gr.Accordion("Step 1 — Upload & Index a PDF", open=True):
         with gr.Row():
-            pdf_upload = gr.File(label="Upload PDF", file_types=[".pdf"])
+            pdf_upload = gr.File(label="Upload PDF", file_types=[".pdf"], type="filepath")
             upload_status = gr.Textbox(label="Index Status", interactive=False)
         upload_btn = gr.Button("Process & Index PDF", variant="secondary")
         upload_btn.click(fn=process_upload, inputs=[pdf_upload], outputs=[upload_status])
@@ -280,7 +280,7 @@ with gr.Blocks(theme=gr.themes.Monochrome(), title="Trustworthy RAG Dashboard") 
     with gr.Accordion("Download Evaluation Report", open=False):
         gr.Markdown("Generates a CSV of all logged experiments.")
         download_btn = gr.Button("Generate & Download CSV", variant="secondary")
-        report_file = gr.File(label="Download Report")
+        report_file = gr.File(label="Download Report", type="filepath")
         download_btn.click(fn=generate_report, inputs=[], outputs=[report_file])
 
     submit_btn.click(
