@@ -9,3 +9,6 @@ scratch/
 rag_evaluation_report.csv
 rag_evaluation_summary.json
 *.pyc
+*.pdf
+*.PDF
+data/
